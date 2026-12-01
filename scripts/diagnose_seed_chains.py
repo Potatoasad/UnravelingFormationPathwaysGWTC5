@@ -1,5 +1,16 @@
 #!/usr/bin/env python
-"""Diagnose independent single-chain runs and make an exploratory thinned merge."""
+"""Diagnose independent single-chain runs and make an exploratory thinned merge.
+
+Two ways to point it at the seeds:
+
+  --run-dir results/final/raw/four_regimes
+      reads results/final/raw/four_regimes/seed<N>/ and writes to
+      results/final/diagnostics/four_regimes/ (override with --output)
+
+  --results-root DIR --prefix NAME
+      legacy layout: reads DIR/NAME-seed<N>/ and writes to
+      DIR/NAME-combined-<K>-chains-thinned[-original-labels]/
+"""
 
 import argparse
 import json
@@ -83,9 +94,13 @@ def integrated_autocorrelation_time(acf, c=5.0):
 
 
 def read_chain(folder):
+    def first_chain(group):
+        # Skip 1-D coordinate arrays (`chain`, `draw`); keep (chain, draw, ...) variables.
+        return {name: np.asarray(values[0]) for name, values in group.items() if values.ndim >= 2}
+
     with h5py.File(folder / "chain_samples.nc", "r") as handle:
-        posterior = {name: np.asarray(values[0]) for name, values in handle["posterior"].items()}
-        stats = {name: np.asarray(values[0]) for name, values in handle["sample_stats"].items()}
+        posterior = first_chain(handle["posterior"])
+        stats = first_chain(handle["sample_stats"])
     samples = pd.read_csv(folder / "result.csv")
     if len(samples) != len(next(iter(posterior.values()))):
         raise ValueError(f"{folder.name}: result.csv and NetCDF draw counts differ")
@@ -138,8 +153,22 @@ def plot_autocorrelation(chains, parameters, tau_table, output, title, max_lag=5
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--results-root", default="FinalResults")
-    parser.add_argument("--prefix", required=True, help="Run-folder prefix before '-seedNN'.")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument(
+        "--run-dir",
+        type=Path,
+        help="Run folder containing seed<N>/ subfolders, e.g. results/final/raw/four_regimes.",
+    )
+    source.add_argument(
+        "--prefix",
+        help="Legacy layout: run-folder prefix before '-seedNN' inside --results-root.",
+    )
+    parser.add_argument("--results-root", default="FinalResults", help="Only used with --prefix.")
+    parser.add_argument(
+        "--output",
+        type=Path,
+        help="Output folder. Default with --run-dir: results/final/diagnostics/<run> when the run is under raw/, else <run-dir>/diagnostics.",
+    )
     parser.add_argument(
         "--exclude-seed",
         action="append",
@@ -161,13 +190,21 @@ def main():
     )
     args = parser.parse_args()
 
-    root = Path(args.results_root)
     excluded = {seed if seed.startswith("seed") else f"seed{seed}" for seed in args.exclude_seed}
+    if args.run_dir is not None:
+        run_dir = args.run_dir.resolve()
+        candidates = [path for path in run_dir.glob("seed*") if path.name[4:].isdigit()]
+    else:
+        root = Path(args.results_root)
+        candidates = list(root.glob(f"{args.prefix}-seed*"))
     folders = sorted(
-        path for path in root.glob(f"{args.prefix}-seed*")
-        if (path / "result.csv").is_file()
-        and (path / "chain_samples.nc").is_file()
-        and path.name.rsplit("-", 1)[-1] not in excluded
+        (
+            path for path in candidates
+            if (path / "result.csv").is_file()
+            and (path / "chain_samples.nc").is_file()
+            and path.name.rsplit("-", 1)[-1] not in excluded
+        ),
+        key=lambda path: int(path.name.rsplit("seed", 1)[-1]),
     )
     if len(folders) < 2:
         raise ValueError("Need at least two completed seed folders with result.csv and chain_samples.nc")
@@ -192,8 +229,18 @@ def main():
         })
 
     label_suffix = "-original-labels" if args.no_relabel else ""
-    output = root / f"{args.prefix}-combined-{len(chains)}-chains-thinned{label_suffix}"
-    output.mkdir(exist_ok=True)
+    if args.output is not None:
+        output = args.output.resolve()
+    elif args.run_dir is not None:
+        if run_dir.parent.name == "raw":
+            output = run_dir.parent.parent / "diagnostics" / f"{run_dir.name}{label_suffix}"
+        else:
+            output = run_dir / f"diagnostics{label_suffix}"
+    else:
+        output = root / f"{args.prefix}-combined-{len(chains)}-chains-thinned{label_suffix}"
+    output.mkdir(parents=True, exist_ok=True)
+    print(f"[diagnose] seeds  : {[chain['label'] for chain in chains]}")
+    print(f"[diagnose] output : {output}")
     shutil.copy2(folders[0] / "model_and_priors.py", output / "model_and_priors.py")
 
     expected_draws = len(chains[0]["samples"])

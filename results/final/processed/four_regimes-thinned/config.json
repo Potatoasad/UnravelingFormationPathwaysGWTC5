@@ -1,0 +1,72 @@
+{
+    "run_name": "four_regimes",
+    "observing_name": "O4b",
+    "date_of_run": "2026-11-13",
+    "result_dir": "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/results/final/processed/four_regimes-thinned",
+    "result_csv": "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/results/final/processed/four_regimes-thinned/result.csv",
+    "model_file": "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/models/final/four_regimes.py",
+    "model_file_copy": "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/results/final/processed/four_regimes-thinned/model_and_priors.py",
+    "event_data_file": "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/data/event_data_2026-09-23.hdf5",
+    "selection_fit_file": "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/data/selection_data_final_40_all_samples.h5",
+    "num_samples": 8000,
+    "num_warmup": 1000,
+    "seed": null,
+    "sampler_type": "nuts",
+    "max_tree_depth": 8,
+    "target_accept_prob": 0.9,
+    "use_forward_mode": false,
+    "just_prior": false,
+    "processed_name": "four_regimes-thinned",
+    "combined_seeds": [
+        10,
+        11,
+        12,
+        13
+    ],
+    "combined_from": [
+        "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/results/final/raw/four_regimes/seed10",
+        "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/results/final/raw/four_regimes/seed11",
+        "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/results/final/raw/four_regimes/seed12",
+        "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/results/final/raw/four_regimes/seed13"
+    ],
+    "samples_per_seed": [
+        106,
+        23,
+        30,
+        107
+    ],
+    "relabeled_by_spin": true,
+    "thin": "auto",
+    "thin_by_seed": {
+        "10": 76,
+        "11": 351,
+        "12": 270,
+        "13": 75
+    },
+    "autocorrelation_by_seed": {
+        "10": {
+            "tau": 75.3165452526193,
+            "parameter": "eta_spin_comp0_regime2",
+            "auto_thin": 76,
+            "reliable": true
+        },
+        "11": {
+            "tau": 350.6059658201347,
+            "parameter": "eta_spin_comp0_regime2",
+            "auto_thin": 351,
+            "reliable": false
+        },
+        "12": {
+            "tau": 269.31609929790085,
+            "parameter": "eta_spin_comp0_regime2",
+            "auto_thin": 270,
+            "reliable": false
+        },
+        "13": {
+            "tau": 74.09824798276341,
+            "parameter": "eta_spin_comp0_regime2",
+            "auto_thin": 75,
+            "reliable": true
+        }
+    }
+}

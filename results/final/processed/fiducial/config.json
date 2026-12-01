@@ -1,0 +1,37 @@
+{
+    "run_name": "fiducial",
+    "observing_name": "O4b",
+    "date_of_run": "2026-10-23",
+    "result_dir": "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/results/final/processed/fiducial",
+    "result_csv": "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/results/final/processed/fiducial/result.csv",
+    "model_file": "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/models/final/fiducial.py",
+    "model_file_copy": "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/results/final/processed/fiducial/model_and_priors.py",
+    "event_data_file": "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/data/event_data_2026-09-23.hdf5",
+    "selection_fit_file": "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/data/selection_data_final_40_all_samples.h5",
+    "num_samples": 8000,
+    "num_warmup": 1000,
+    "seed": null,
+    "sampler_type": "nuts",
+    "max_tree_depth": 8,
+    "target_accept_prob": 0.9,
+    "use_forward_mode": false,
+    "just_prior": false,
+    "processed_name": "fiducial",
+    "combined_seeds": [
+        10,
+        11,
+        13
+    ],
+    "combined_from": [
+        "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/results/final/raw/fiducial/seed10",
+        "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/results/final/raw/fiducial/seed11",
+        "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/results/final/raw/fiducial/seed13"
+    ],
+    "samples_per_seed": [
+        8000,
+        8000,
+        8000
+    ],
+    "relabeled_by_spin": true,
+    "thin": 1
+}

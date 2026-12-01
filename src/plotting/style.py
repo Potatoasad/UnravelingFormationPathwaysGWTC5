@@ -32,6 +32,13 @@ LATEX_FONT_SIZES_PT = {
 _SPIN_ROLE_NAMES = ["Low Spin", "Medium Spin", "High Spin", "Higher Spin"]
 
 
+# Whole-population ("global") PPDs, i.e. all BBHs marginalised over mass and
+# summed over components. Black, matching the "Total" curve of the
+# mass-contribution plot, so it never clashes with the colorblind component palette.
+POPULATION_COLOR = "black"
+POPULATION_LABEL = "All BBHs"
+
+
 def component_letters(n_components):
     """('a','b','c'[,'d']) for n_components in {3,4}."""
     return tuple("abcd"[:n_components])

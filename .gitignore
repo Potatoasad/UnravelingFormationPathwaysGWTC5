@@ -179,3 +179,20 @@ cython_debug/
 #  refer to https://docs.cursor.com/context/ignore-files
 .cursorignore
 .cursorindexingignore
+# --- project-specific ---
+slurm-*.out
+__marimo__/
+ppd-cache/
+data/
+results/O4b/
+results/raw/
+results/conservative_sigpp_priors/
+results/impose_variance_cut/
+results/quick_tests*/
+
+# --- final models / processed results only ---
+models/*
+!models/final/
+results/final/*
+!results/final/processed/
+.pytest_cache/

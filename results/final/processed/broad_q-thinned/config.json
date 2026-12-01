@@ -1,0 +1,72 @@
+{
+    "run_name": "broad_q",
+    "observing_name": "O4b",
+    "date_of_run": "2026-11-13",
+    "result_dir": "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/results/final/processed/broad_q-thinned",
+    "result_csv": "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/results/final/processed/broad_q-thinned/result.csv",
+    "model_file": "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/models/final/broad_q.py",
+    "model_file_copy": "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/results/final/processed/broad_q-thinned/model_and_priors.py",
+    "event_data_file": "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/data/event_data_2026-09-23.hdf5",
+    "selection_fit_file": "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/data/selection_data_final_40_all_samples.h5",
+    "num_samples": 8000,
+    "num_warmup": 1000,
+    "seed": null,
+    "sampler_type": "nuts",
+    "max_tree_depth": 8,
+    "target_accept_prob": 0.9,
+    "use_forward_mode": false,
+    "just_prior": false,
+    "processed_name": "broad_q-thinned",
+    "combined_seeds": [
+        10,
+        11,
+        12,
+        13
+    ],
+    "combined_from": [
+        "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/results/final/raw/broad_q/seed10",
+        "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/results/final/raw/broad_q/seed11",
+        "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/results/final/raw/broad_q/seed12",
+        "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/results/final/raw/broad_q/seed13"
+    ],
+    "samples_per_seed": [
+        572,
+        62,
+        534,
+        1334
+    ],
+    "relabeled_by_spin": true,
+    "thin": "auto",
+    "thin_by_seed": {
+        "10": 14,
+        "11": 131,
+        "12": 15,
+        "13": 6
+    },
+    "autocorrelation_by_seed": {
+        "10": {
+            "tau": 13.313268122462494,
+            "parameter": "mu_chi_1_b",
+            "auto_thin": 14,
+            "reliable": true
+        },
+        "11": {
+            "tau": 130.35784166496467,
+            "parameter": "spin_fraction_break_mass_0",
+            "auto_thin": 131,
+            "reliable": true
+        },
+        "12": {
+            "tau": 14.056209102363745,
+            "parameter": "mpp_2",
+            "auto_thin": 15,
+            "reliable": true
+        },
+        "13": {
+            "tau": 5.113951528056006,
+            "parameter": "spin_fraction_break_mass_3",
+            "auto_thin": 6,
+            "reliable": true
+        }
+    }
+}

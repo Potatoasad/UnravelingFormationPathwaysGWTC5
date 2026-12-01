@@ -1,0 +1,72 @@
+{
+    "run_name": "spin_magnitude_correlations",
+    "observing_name": "O4b",
+    "date_of_run": "2026-11-13",
+    "result_dir": "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/results/final/processed/spin_magnitude_correlations-thinned",
+    "result_csv": "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/results/final/processed/spin_magnitude_correlations-thinned/result.csv",
+    "model_file": "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/models/final/spin_magnitude_correlations.py",
+    "model_file_copy": "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/results/final/processed/spin_magnitude_correlations-thinned/model_and_priors.py",
+    "event_data_file": "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/data/event_data_2026-09-23.hdf5",
+    "selection_fit_file": "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/data/selection_data_final_40_all_samples.h5",
+    "num_samples": 8000,
+    "num_warmup": 1000,
+    "seed": null,
+    "sampler_type": "nuts",
+    "max_tree_depth": 8,
+    "target_accept_prob": 0.9,
+    "use_forward_mode": false,
+    "just_prior": false,
+    "processed_name": "spin_magnitude_correlations-thinned",
+    "combined_seeds": [
+        10,
+        11,
+        12,
+        13
+    ],
+    "combined_from": [
+        "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/results/final/raw/spin_magnitude_correlations/seed10",
+        "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/results/final/raw/spin_magnitude_correlations/seed11",
+        "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/results/final/raw/spin_magnitude_correlations/seed12",
+        "/mnt/home/ahussain/Explorations/UnravelingFormationPathwaysGWTC5/results/final/raw/spin_magnitude_correlations/seed13"
+    ],
+    "samples_per_seed": [
+        1334,
+        24,
+        1000,
+        211
+    ],
+    "relabeled_by_spin": true,
+    "thin": "auto",
+    "thin_by_seed": {
+        "10": 6,
+        "11": 334,
+        "12": 8,
+        "13": 38
+    },
+    "autocorrelation_by_seed": {
+        "10": {
+            "tau": 5.962912056002526,
+            "parameter": "spin_fraction_break_mass_3",
+            "auto_thin": 6,
+            "reliable": true
+        },
+        "11": {
+            "tau": 333.80327757945514,
+            "parameter": "log_likelihood",
+            "auto_thin": 334,
+            "reliable": false
+        },
+        "12": {
+            "tau": 7.3288519324057315,
+            "parameter": "mpp_2",
+            "auto_thin": 8,
+            "reliable": true
+        },
+        "13": {
+            "tau": 37.94452457674675,
+            "parameter": "eta_spin_comp0_regime1",
+            "auto_thin": 38,
+            "reliable": true
+        }
+    }
+}

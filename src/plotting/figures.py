@@ -18,8 +18,10 @@ from scipy.ndimage import gaussian_filter1d
 
 from plot_helper import add_contours, make_2D_comparison2, make_corner_plot
 
-from .style import format_figure_ticks, fix_legend, APJ_HALF_COLUMN_WIDTH_IN, AASTEX_TEXT_WIDTH_IN, LATEX_FONT_SIZES_PT
-from .relabeling import get_component_ppd_samples
+from .style import (
+    format_figure_ticks, fix_legend, APJ_HALF_COLUMN_WIDTH_IN, AASTEX_TEXT_WIDTH_IN, LATEX_FONT_SIZES_PT,
+    POPULATION_COLOR, POPULATION_LABEL,
+)
 from .stats import hpd_array
 
 # -----------------------------------------------------------------------------
@@ -389,15 +391,132 @@ def component_mass_contribution_ppd_plot(
 
 
 # -----------------------------------------------------------------------------
+# Whole-population ("global") PPDs: all BBHs, marginalised over mass
+# -----------------------------------------------------------------------------
+# Same layout as the per-component figures (half-column, 90% band at alpha
+# 0.25 + median line for 1D; filled 90/50/10% KDE contours for 2D), drawn in
+# POPULATION_COLOR. Files are named global-*-PPD.pdf.
+
+
+def population_band_plot(
+    x, lower, median, upper, xlabel, ylabel, output_path, xlim=None, ylim=None,
+    legend_location="upper right", log=False,
+):
+    fig, ax = plt.subplots(figsize=(APJ_HALF_COLUMN_WIDTH_IN, APJ_HALF_COLUMN_WIDTH_IN), dpi=400)
+    ax.fill_between(x, lower, upper, color=POPULATION_COLOR, alpha=0.25, linewidth=0)
+    ax.plot(x, median, color=POPULATION_COLOR, linewidth=1.5, label=POPULATION_LABEL)
+    ax.set_xlim(*(xlim if xlim is not None else (np.min(x), np.max(x))))
+    if ylim is not None:
+        ax.set_ylim(*ylim)
+    elif not log:
+        ax.set_ylim(bottom=0)
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel(ylabel)
+    ax.legend(loc=legend_location, frameon=True)
+    format_figure_ticks(fig)
+    if log:
+        ax.set_xscale("log")
+        ax.set_yscale("log")
+        ax.xaxis.set_major_formatter(LogFormatterMathtext(base=10))
+        ax.yaxis.set_major_formatter(LogFormatterMathtext(base=10))
+    fig.savefig(output_path, dpi=400, bbox_inches="tight")
+    return fig
+
+
+def population_derived_spin_band_plots(bands_frame, result_folder):
+    """global-chi-eff-PPD.pdf and global-chi-p-PPD.pdf from the bands frame's population_* columns."""
+    figs = {}
+    for name, xlabel, ylabel in (
+        ("chi_eff", r"$\chi_{\rm eff}$", r"$p(\chi_{\rm eff})$"),
+        ("chi_p", r"$\chi_p$", r"$p(\chi_p)$"),
+    ):
+        rows = bands_frame[bands_frame["grid_name"] == name]
+        centers = rows["bin_center"].to_numpy()
+        figs[name] = population_band_plot(
+            centers, rows["population_lower"], rows["population_median"], rows["population_upper"],
+            xlabel, ylabel, f"{result_folder}/global-{name.replace('_', '-')}-PPD.pdf",
+        )
+    return figs
+
+
+def population_mass_ratio_plot(bands_frame, result_folder):
+    return population_band_plot(
+        bands_frame["q"].to_numpy(), bands_frame["population_lower"], bands_frame["population_median"],
+        bands_frame["population_upper"], r"$q$", r"$p(q)$", f"{result_folder}/global-mass-ratio-PPD.pdf",
+        xlim=(0.01, 1.0), legend_location="upper left",
+    )
+
+
+def population_mass_plot(mass_contribution_bands, result_folder, mass_limits=(3.0, 300.0)):
+    """p(m_1) of all BBHs (the 'Total' curve of the mass-contribution plot) on its own."""
+    mass_grid = mass_contribution_bands["mass_1_source"].to_numpy()
+    median = mass_contribution_bands["total_median"].to_numpy()
+    upper = mass_contribution_bands["total_upper"].to_numpy()
+    return population_band_plot(
+        mass_grid, mass_contribution_bands["total_lower"], median, upper,
+        r"$m_1\,[M_\odot]$", r"$p(m_1)\,[M_\odot^{-1}]$", f"{result_folder}/global-mass-PPD.pdf",
+        xlim=mass_limits, ylim=(np.interp(200.0, mass_grid, median), 1.1 * np.max(upper)), log=True,
+    )
+
+
+def population_2d_kde_plot(
+    samples, variables, variable_labels, a, b, output_path, legend_location="upper left",
+    n_plot_samples=10_000,
+):
+    """Filled 90/50/10% KDE contours of the population PPD in one 2D plane."""
+    sampled = samples.sample(min(n_plot_samples, len(samples)), random_state=10)
+    fig, ax = plt.subplots(figsize=(APJ_HALF_COLUMN_WIDTH_IN, APJ_HALF_COLUMN_WIDTH_IN), dpi=400)
+    add_contours(
+        ax, sampled[variables[0]].to_numpy(), sampled[variables[1]].to_numpy(),
+        a=np.asarray(a, dtype=float), b=np.asarray(b, dtype=float), color=POPULATION_COLOR,
+        quantiles=[0.9, 0.5, 0.1], boundary_method="truncnorm", fill=True,
+    )
+    ax.set_xlim(a[0], b[0])
+    ax.set_ylim(a[1], b[1])
+    ax.set_xlabel(variable_labels[0])
+    ax.set_ylabel(variable_labels[1])
+    leg = ax.legend(
+        handles=[Line2D([], [], color=POPULATION_COLOR, label=POPULATION_LABEL, linewidth=1.75)],
+        loc=legend_location, frameon=True,
+    )
+    leg.get_frame().set_facecolor("white")
+    leg.get_frame().set_alpha(0.7)
+    leg.get_frame().set_edgecolor("none")
+    format_figure_ticks(fig)
+    fig.savefig(output_path, dpi=400, bbox_inches="tight")
+    return fig
+
+
+def population_spin_kde_plots(population_samples, result_folder):
+    """global-mag-PPD.pdf, global-tilt-PPD.pdf and global-chi-eff-chi-p-PPD.pdf."""
+    specs = {
+        "mag": (["chi_1", "chi_2"], [r"$\chi_1$", r"$\chi_2$"], [0, 0], [1, 1]),
+        "tilt": (["cos_tilt_1", "cos_tilt_2"], [r"$\cos\theta_1$", r"$\cos\theta_2$"], [-1, -1], [1, 1]),
+        "chi-eff-chi-p": (["chi_eff", "chi_p"], [r"$\chi_{\rm eff}$", r"$\chi_p$"], [-1, 0], [1, 1]),
+    }
+    figs = {}
+    for name, (variables, variable_labels, a, b) in specs.items():
+        try:
+            figs[name] = population_2d_kde_plot(
+                population_samples, variables, variable_labels, a, b,
+                f"{result_folder}/global-{name}-PPD.pdf",
+            )
+        except ValueError as error:
+            if "Contour levels must be increasing" not in str(error):
+                raise
+            print(f"Skipping degenerate global {name} KDE plot:", error)
+    return figs
+
+
+# -----------------------------------------------------------------------------
 # Component-by-component 2D spin scatter/KDE (magnitude and tilt)
 # -----------------------------------------------------------------------------
 
 
 def component_by_component_mag_ppd_plot(
-    ppds, result_folder, ordered_source_indices, model_labels, colors, legend_location="upper left", **kwargs
+    component_ppds, result_folder, model_labels, colors, legend_location="upper left", **kwargs
 ):
-    component_samples = get_component_ppd_samples(ppds, component_indices=ordered_source_indices)
-    sampled = [s.sample(10_000, replace=True, random_state=10) for s in component_samples]
+    sampled = [s.sample(10_000, replace=True, random_state=10) for s in component_ppds]
     fig = make_2D_comparison2(
         sampled, variables=["chi_1", "chi_2"], variable_labels=["$\\chi_1$", "$\\chi_2$"],
         a=[0, 0], b=[1, 1], model_labels=model_labels, colors=colors,
@@ -410,10 +529,9 @@ def component_by_component_mag_ppd_plot(
 
 
 def component_by_component_tilt_ppd_plot(
-    ppds, result_folder, ordered_source_indices, model_labels, colors, legend_location="upper left", **kwargs
+    component_ppds, result_folder, model_labels, colors, legend_location="upper left", **kwargs
 ):
-    component_samples = get_component_ppd_samples(ppds, component_indices=ordered_source_indices)
-    sampled = [s.sample(10_000, replace=True, random_state=10) for s in component_samples]
+    sampled = [s.sample(10_000, replace=True, random_state=10) for s in component_ppds]
     fig = make_2D_comparison2(
         sampled, variables=["cos_tilt_1", "cos_tilt_2"], variable_labels=["$\\cos\\theta_1$", "$\\cos\\theta_2$"],
         a=[-1, -1], b=[1, 1], model_labels=model_labels, colors=colors,
@@ -429,13 +547,12 @@ def component_by_component_tilt_ppd_plot(
 
 
 def new_component_by_component_mag_ppd_plot(
-    ppds, result_folder, ordered_source_indices, model_labels, colors, legend_location="upper left", **kwargs
+    component_ppds, result_folder, model_labels, colors, legend_location="upper left", **kwargs
 ):
-    component_samples = get_component_ppd_samples(ppds, component_indices=ordered_source_indices)
-    sampled = [s.sample(10_000, replace=True, random_state=10) for s in component_samples]
+    sampled = [s.sample(10_000, replace=True, random_state=10) for s in component_ppds]
     fig = make_2D_comparison2(
         sampled, variables=["chi_1", "chi_2"], variable_labels=["$\\chi_1$", "$\\chi_2$"],
-        a=[0, 0], b=[1, 1], model_labels=model_labels, quantiles=[0.9, 0.5, 0.1],
+        a=[0, 0], b=[1, 1], model_labels=model_labels, colors=colors, quantiles=[0.9, 0.5, 0.1],
         scatter=False, alpha=0.05, legend_location=legend_location, boundary_method="truncnorm", **kwargs,
     )
     fig = fix_legend(fig, model_labels=model_labels, legend_location=legend_location)
@@ -445,14 +562,13 @@ def new_component_by_component_mag_ppd_plot(
 
 
 def new_component_by_component_tilt_ppd_plot(
-    ppds, result_folder, ordered_source_indices, model_labels, colors, legend_location="upper left", **kwargs
+    component_ppds, result_folder, model_labels, colors, legend_location="upper left", **kwargs
 ):
     """KDE variant; the last (highest-spin) component is drawn first, at
     reduced alpha, so it never visually swamps the others' typically much
     narrower, higher-density contours."""
-    component_samples = get_component_ppd_samples(ppds, component_indices=ordered_source_indices)
-    sampled = [s.sample(10_000, replace=True, random_state=10) for s in component_samples]
-    n_components = len(colors)
+    n_components = len(component_ppds)
+    sampled = [s.sample(10_000, replace=True, random_state=10) for s in component_ppds]
     draw_order = list(range(n_components - 1, -1, -1))
     figsize = kwargs.pop("figsize", (APJ_HALF_COLUMN_WIDTH_IN, APJ_HALF_COLUMN_WIDTH_IN))
     dpi = kwargs.pop("dpi", 400)
@@ -676,22 +792,33 @@ def spin_hyperparameter_comparison_plot(df, letters, labels, result_folder, n_pl
     return fig
 
 
-def slow_spin_hyperparameter_corner_plot(df, low_spin_letter, color, result_folder):
-    parameter_labels = {
-        f"mu_chi_1_{low_spin_letter}": r"$\mu_{\chi_1}^A$",
-        f"sigma_chi_1_{low_spin_letter}": r"$\sigma_{\chi_1}^A$",
-        f"mu_chi_2_{low_spin_letter}": r"$\mu_{\chi_2}^A$",
-        f"sigma_chi_2_{low_spin_letter}": r"$\sigma_{\chi_2}^A$",
-        f"rho_chi_{low_spin_letter}": r"$\rho_{\chi}^A$",
-    }
+def _hyperparameter_corner_plot(df, parameter_labels, color, output_path, overwrite=False):
+    """Shared boilerplate for a one-component hyperparameter corner plot.
+
+    `parameter_labels` maps column name -> LaTeX axis label; a column missing
+    from `df`, or numerically degenerate (constant/all-NaN), is silently
+    dropped rather than erroring -- callers can offer optional columns (e.g.
+    true-moment columns not yet computed) without checking first.
+
+    If `output_path` already exists and `overwrite` is False, the cached PNG
+    is loaded and returned as a figure instead of re-running the KDE corner
+    (the expensive part) -- corner plots are cheap to skip, expensive to redo.
+    """
+    output_path = Path(output_path)
+    if output_path.exists() and not overwrite:
+        fig, ax = plt.subplots(figsize=(AASTEX_TEXT_WIDTH_IN, AASTEX_TEXT_WIDTH_IN), dpi=150)
+        ax.imshow(plt.imread(output_path))
+        ax.axis("off")
+        return fig
+
     variables = []
-    for name in parameter_labels:
-        if name not in df:
+    for parameter_name in parameter_labels:
+        if parameter_name not in df:
             continue
-        values = df[name].to_numpy(dtype=float)
+        values = df[parameter_name].to_numpy(dtype=float)
         finite = values[np.isfinite(values)]
         if len(finite) > 1 and np.ptp(finite) > 1e-8:
-            variables.append(name)
+            variables.append(parameter_name)
 
     try:
         fig, axes = make_corner_plot(
@@ -739,14 +866,108 @@ def slow_spin_hyperparameter_corner_plot(df, low_spin_letter, color, result_fold
                 text.set_fontsize(LATEX_FONT_SIZES_PT["normalsize"])
 
     fig.set_dpi(200)
-    fig.savefig(f"{result_folder}/slow_spin_hyperparameters.png", dpi=200, bbox_inches="tight")
-    # Preserve the historical misspelling for existing manuscripts and plot browsers.
-    fig.savefig(f"{result_folder}/slow_spin_hyperparameteres.png", dpi=200, bbox_inches="tight")
+    fig.savefig(output_path, dpi=200, bbox_inches="tight")
     return fig
 
 
-def slow_spin_magnitude_tilt_kde_plot(samples, result_folder, color):
-    """Plot the two requested low-spin magnitude--tilt KDE projections."""
+def spin_hyperparameter_corner_plot(df, component_letter, name, color, result_folder, overwrite=False):
+    """Corner plot of one component's spin-magnitude hyperparameters.
+
+    `component_letter` picks the columns (mu_chi_1_<letter> and friends) and
+    its uppercase form is the superscript in the axis labels; `name` ("slow",
+    "medium", "fast", ...) names the output file.
+    """
+    superscript = component_letter.upper()
+    parameter_labels = {
+        f"mu_chi_1_{component_letter}": rf"$\mu_{{\chi_1}}^{superscript}$",
+        f"sigma_chi_1_{component_letter}": rf"$\sigma_{{\chi_1}}^{superscript}$",
+        f"mu_chi_2_{component_letter}": rf"$\mu_{{\chi_2}}^{superscript}$",
+        f"sigma_chi_2_{component_letter}": rf"$\sigma_{{\chi_2}}^{superscript}$",
+        f"rho_chi_{component_letter}": rf"$\rho_{{\chi}}^{superscript}$",
+    }
+    output_path = Path(result_folder) / f"{name}_spin_hyperparameters.png"
+    fig = _hyperparameter_corner_plot(df, parameter_labels, color, output_path, overwrite=overwrite)
+    if name == "slow" and (overwrite or not (Path(result_folder) / "slow_spin_hyperparameteres.png").exists()):
+        # Preserve the historical misspelling for existing manuscripts and plot browsers.
+        fig.savefig(f"{result_folder}/slow_spin_hyperparameteres.png", dpi=200, bbox_inches="tight")
+    return fig
+
+
+def spin_tilt_hyperparameter_corner_plot(df, component_letter, name, color, result_folder, overwrite=False):
+    """Corner plot of one component's spin-tilt hyperparameters.
+
+    Same layout as `spin_hyperparameter_corner_plot`, but for the cos_tilt
+    mu/sigma/rho hyperparameters. If a `true_correlation_cos_tilt_<letter>`
+    column is present (see `src.analysis.true_correlation`), it is added as a
+    sixth panel alongside the model's own rho parameter -- the two can differ
+    a lot once the truncation to [-1, 1] warps the correlation.
+    """
+    superscript = component_letter.upper()
+    parameter_labels = {
+        f"mu_cos_tilt_1_{component_letter}": rf"$\mu_{{\cos\theta_1}}^{superscript}$",
+        f"sigma_cos_tilt_1_{component_letter}": rf"$\sigma_{{\cos\theta_1}}^{superscript}$",
+        f"mu_cos_tilt_2_{component_letter}": rf"$\mu_{{\cos\theta_2}}^{superscript}$",
+        f"sigma_cos_tilt_2_{component_letter}": rf"$\sigma_{{\cos\theta_2}}^{superscript}$",
+        f"rho_cos_tilt_{component_letter}": rf"$\rho_{{\cos\theta}}^{superscript}$",
+        f"true_correlation_cos_tilt_{component_letter}": rf"$\rho_{{\cos\theta}}^{{{superscript},\,\rm true}}$",
+    }
+    output_path = Path(result_folder) / f"{name}_spin_tilt_hyperparameters.png"
+    return _hyperparameter_corner_plot(df, parameter_labels, color, output_path, overwrite=overwrite)
+
+
+_MOMENT_VARIABLE_LATEX = {"chi": r"\chi", "cos_tilt": r"\cos\theta"}
+
+
+def true_moment_corner_plot(df, component_letter, variable, name, color, result_folder, overwrite=False):
+    """Corner of one component's TRUE (E[X1], E[X2], std[X1], std[X2], rho) --
+    the actual moments of the truncated 2D distribution, as opposed to the
+    model's raw mu/sigma/rho hyperparameters (which truncation warps away from
+    these). `variable` is "chi" (spin magnitude) or "cos_tilt" (spin tilt);
+    see `src.analysis.true_correlation.compute_true_moments`.
+    """
+    superscript = component_letter.upper()
+    symbol = _MOMENT_VARIABLE_LATEX[variable]
+    parameter_labels = {
+        f"E_{variable}_1_{component_letter}": rf"$E[{symbol}_1]^{superscript}$",
+        f"E_{variable}_2_{component_letter}": rf"$E[{symbol}_2]^{superscript}$",
+        f"std_{variable}_1_{component_letter}": rf"$\sqrt{{\rm Var[{symbol}_1]}}^{superscript}$",
+        f"std_{variable}_2_{component_letter}": rf"$\sqrt{{\rm Var[{symbol}_2]}}^{superscript}$",
+        f"true_correlation_{variable}_{component_letter}": rf"$\rho_{{{symbol}}}^{{{superscript},\,\rm true}}$",
+    }
+    output_path = Path(result_folder) / f"{name}_{variable}_true_moments.png"
+    return _hyperparameter_corner_plot(df, parameter_labels, color, output_path, overwrite=overwrite)
+
+
+def _auto_magnitude_tilt_limits(samples, quantile=0.999, margin=0.08):
+    """Data-driven (chi, cos_tilt) window covering both bodies' bulk."""
+    chi = np.concatenate([samples["chi_1"].to_numpy(), samples["chi_2"].to_numpy()])
+    tilt = np.concatenate([samples["cos_tilt_1"].to_numpy(), samples["cos_tilt_2"].to_numpy()])
+
+    def window(values, floor, ceiling):
+        low, high = np.quantile(values, [1.0 - quantile, quantile])
+        pad = margin * max(high - low, 1e-3)
+        return float(max(floor, low - pad)), float(min(ceiling, high + pad))
+
+    return window(chi, 0.0, 1.0), window(tilt, -1.0, 1.0)
+
+
+def spin_magnitude_tilt_kde_plot(
+    samples, name, result_folder, color, chi_limits=None, cos_tilt_limits=None,
+):
+    """Magnitude--tilt KDE projections for one component.
+
+    `name` ("slow", "medium", "fast", ...) names the output file. The axis
+    window defaults to the data's own 99.8% range: the tight (0, 0.2) /
+    (-0.2, 0.2) box this plot used to hardcode suits the low-spin component
+    only and would crop the others to nothing. Pass chi_limits/cos_tilt_limits
+    to pin a window explicitly. These bounds are also the truncated-KDE
+    support, so they must contain the samples you care about.
+    """
+    if chi_limits is None or cos_tilt_limits is None:
+        auto_chi, auto_tilt = _auto_magnitude_tilt_limits(samples)
+        chi_limits = chi_limits or auto_chi
+        cos_tilt_limits = cos_tilt_limits or auto_tilt
+
     panel_specs = [
         ("chi_1", "cos_tilt_1", r"$\chi_1$", r"$\cos(\theta_1)$"),
         ("chi_2", "cos_tilt_2", r"$\chi_2$", r"$\cos(\theta_2)$"),
@@ -757,18 +978,19 @@ def slow_spin_magnitude_tilt_kde_plot(samples, result_folder, color):
     for ax, (x_name, y_name, x_label, y_label) in zip(axes, panel_specs):
         add_contours(
             ax, samples[x_name].to_numpy(), samples[y_name].to_numpy(),
-            a=np.array([0.0, -0.2]), b=np.array([0.2, 0.2]), color=color,
+            a=np.array([chi_limits[0], cos_tilt_limits[0]]),
+            b=np.array([chi_limits[1], cos_tilt_limits[1]]), color=color,
             quantiles=[0.99, 0.9, 0.5, 0.1], boundary_method="truncnorm", fill=True,
         )
-        ax.set_xlim(0.0, 0.2)
-        ax.set_ylim(-0.2, 0.2)
-        ax.set_xticks([0.0, 0.1, 0.2])
-        ax.set_yticks([-0.2, -0.1, 0.0, 0.1, 0.2])
+        ax.set_xlim(*chi_limits)
+        ax.set_ylim(*cos_tilt_limits)
+        ax.xaxis.set_major_locator(MaxNLocator(3))
+        ax.yaxis.set_major_locator(MaxNLocator(5))
         ax.set_xlabel(x_label, fontsize=LATEX_FONT_SIZES_PT["large"])
         ax.set_ylabel(y_label, fontsize=LATEX_FONT_SIZES_PT["large"])
         ax.tick_params(labelsize=LATEX_FONT_SIZES_PT["large"])
     format_figure_ticks(fig)
-    fig.savefig(f"{result_folder}/slow_spin_PPD.png", dpi=400, bbox_inches="tight")
+    fig.savefig(f"{result_folder}/{name}_spin_PPD.png", dpi=400, bbox_inches="tight")
     return fig
 
 
@@ -869,3 +1091,43 @@ def mass_break_corner_plots(df, color, result_folder):
     format_figure_ticks(fig_scatter)
     fig_scatter.savefig(f"{result_folder}/mass-break-hyperparameters-corner-scatter.pdf", dpi=400, bbox_inches="tight")
     return fig_kde, fig_scatter
+
+
+# -----------------------------------------------------------------------------
+# True correlation: posterior vs. flat-prior baseline
+# -----------------------------------------------------------------------------
+
+
+def true_correlation_prior_posterior_plot(
+    posterior_corr, prior_corr, component_letter, variable, name, color, result_folder, overwrite=False,
+):
+    """Histogram of a component's TRUE correlation under the posterior,
+    overlaid on the baseline from drawing its hyperparameters uniformly from
+    the flat prior (see `src.analysis.true_correlation.compute_true_moments`
+    and `.prior_true_correlation_samples`) -- shows whether the fit actually
+    learned a correlation or just reproduced what the prior alone gives.
+
+    `posterior_corr`/`prior_corr` are 1D arrays (not necessarily the same
+    length); `variable` is "chi" or "cos_tilt".
+    """
+    output_path = Path(result_folder) / f"{name}_{variable}_true_correlation_prior_vs_posterior.png"
+    if output_path.exists() and not overwrite:
+        fig, ax = plt.subplots(figsize=(APJ_HALF_COLUMN_WIDTH_IN, APJ_HALF_COLUMN_WIDTH_IN), dpi=150)
+        ax.imshow(plt.imread(output_path))
+        ax.axis("off")
+        return fig
+
+    symbol = _MOMENT_VARIABLE_LATEX[variable]
+    superscript = component_letter.upper()
+
+    fig, ax = plt.subplots(figsize=(APJ_HALF_COLUMN_WIDTH_IN, APJ_HALF_COLUMN_WIDTH_IN), dpi=200)
+    bins = np.linspace(-1, 1, 41)
+    ax.hist(prior_corr, bins=bins, density=True, histtype="stepfilled", color="0.7", alpha=0.6, label="Prior")
+    ax.hist(posterior_corr, bins=bins, density=True, histtype="stepfilled", color=color, alpha=0.6, label="Posterior")
+    ax.set_xlim(-1, 1)
+    ax.set_xlabel(rf"$\rho_{{{symbol}}}^{{{superscript},\,\rm true}}$")
+    ax.set_ylabel("Density")
+    ax.legend(frameon=True, fontsize=LATEX_FONT_SIZES_PT["footnotesize"])
+    format_figure_ticks(fig)
+    fig.savefig(output_path, dpi=200, bbox_inches="tight")
+    return fig
